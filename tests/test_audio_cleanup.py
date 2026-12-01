@@ -1,4 +1,5 @@
 """The user's recording must leave the disk however processing ends."""
+
 import asyncio
 import sys
 import types
@@ -33,10 +34,13 @@ def voice():
     return types.SimpleNamespace(file_id="abc", file_size=1000, duration=5)
 
 
-@pytest.mark.parametrize("transcribe", [
-    AsyncMock(side_effect=RuntimeError("API is down")),
-    AsyncMock(return_value=None),
-])
+@pytest.mark.parametrize(
+    "transcribe",
+    [
+        AsyncMock(side_effect=RuntimeError("API is down")),
+        AsyncMock(return_value=None),
+    ],
+)
 def test_recording_is_deleted_when_transcription_fails(tmp_path, monkeypatch, transcribe):
     monkeypatch.setattr(audio, "AUDIO_STORAGE_PATH", tmp_path)
     monkeypatch.setattr(audio, "transcribe_audio", transcribe)

@@ -1,33 +1,36 @@
 """Tests for speech analysis service."""
-import pytest
+
 import tempfile
 from pathlib import Path
+
+import pytest
+
 from bot.services.analysis import (
-    analyze_speech,
-    calculate_speech_rate,
-    analyze_pauses,
     analyze_filler_words,
+    analyze_monotony,
+    analyze_pauses,
+    analyze_speech,
     analyze_vocal_fillers,
-    analyze_monotony
+    calculate_speech_rate,
 )
 from bot.services.audio_analysis import (
+    _EMOTION_LABELS_RU,
+    _calculate_confidence_score,
+    _hz_to_semitones,
+    _interpret_dynamics,
+    _interpret_fading,
+    _interpret_hnr,
+    _interpret_jitter,
+    _interpret_pitch,
+    _interpret_range,
+    _interpret_shimmer,
+    _interpret_volume,
+    _pitch_monotony_score,
+    analyze_emotion,
+    analyze_loudness,
     analyze_pitch,
     analyze_vad,
     analyze_voice_quality,
-    analyze_loudness,
-    analyze_emotion,
-    _EMOTION_LABELS_RU,
-    _hz_to_semitones,
-    _pitch_monotony_score,
-    _interpret_pitch,
-    _interpret_range,
-    _interpret_jitter,
-    _interpret_shimmer,
-    _interpret_hnr,
-    _calculate_confidence_score,
-    _interpret_volume,
-    _interpret_dynamics,
-    _interpret_fading,
 )
 
 
@@ -36,15 +39,15 @@ def test_calculate_speech_rate():
     full_text = "Привет это тест. Всего пять слов здесь."
     segments = [
         {"start_sec": 0.0, "end_sec": 3.0, "text": "Привет это тест."},
-        {"start_sec": 3.5, "end_sec": 6.0, "text": "Всего пять слов здесь."}
+        {"start_sec": 3.5, "end_sec": 6.0, "text": "Всего пять слов здесь."},
     ]
     duration = 6.0
 
     result = calculate_speech_rate(full_text, segments, duration)
 
-    assert result['word_count'] == 7
-    assert result['active_time'] == 5.5  # 3.0 + 2.5
-    assert result['wpm'] > 0
+    assert result["word_count"] == 7
+    assert result["active_time"] == 5.5  # 3.0 + 2.5
+    assert result["wpm"] > 0
 
 
 def test_analyze_pauses():
@@ -52,14 +55,14 @@ def test_analyze_pauses():
     segments = [
         {"start_sec": 0.0, "end_sec": 3.0, "text": "Первый сегмент"},
         {"start_sec": 4.0, "end_sec": 6.0, "text": "Второй сегмент [пауза]"},
-        {"start_sec": 6.2, "end_sec": 9.0, "text": "Третий сегмент"}
+        {"start_sec": 6.2, "end_sec": 9.0, "text": "Третий сегмент"},
     ]
 
     result = analyze_pauses(segments)
 
-    assert result['count'] >= 1  # At least one pause detected
-    assert result['max'] >= 1.0
-    assert result['total'] > 0
+    assert result["count"] >= 1  # At least one pause detected
+    assert result["max"] >= 1.0
+    assert result["total"] > 0
 
 
 def test_analyze_filler_words():
@@ -68,9 +71,9 @@ def test_analyze_filler_words():
 
     result = analyze_filler_words(text)
 
-    assert result['total'] >= 5  # ну, вот, типа, короче, значит
-    assert result['per_100'] > 0
-    assert len(result['top']) > 0
+    assert result["total"] >= 5  # ну, вот, типа, короче, значит
+    assert result["per_100"] > 0
+    assert len(result["top"]) > 0
 
 
 def test_analyze_vocal_fillers():
@@ -79,7 +82,7 @@ def test_analyze_vocal_fillers():
 
     result = analyze_vocal_fillers(text)
 
-    assert result['total'] > 0
+    assert result["total"] > 0
 
 
 def test_analyze_monotony():
@@ -87,14 +90,14 @@ def test_analyze_monotony():
     segments = [
         {"start_sec": 0.0, "end_sec": 2.0, "text": "Короткий"},
         {"start_sec": 2.5, "end_sec": 8.0, "text": "Длинный сегмент"},
-        {"start_sec": 8.5, "end_sec": 10.0, "text": "Средний"}
+        {"start_sec": 8.5, "end_sec": 10.0, "text": "Средний"},
     ]
     pauses = {"count": 2, "max": 1.5, "avg": 1.0, "total": 2.0}
 
     result = analyze_monotony(segments, pauses)
 
-    assert 1 <= result['score'] <= 10
-    assert 'description' in result
+    assert 1 <= result["score"] <= 10
+    assert "description" in result
 
 
 def test_full_analysis():
@@ -103,37 +106,33 @@ def test_full_analysis():
         "duration_sec": 20,
         "language": "ru",
         "segments": [
-            {
-                "start_sec": 0.0,
-                "end_sec": 5.0,
-                "speaker": "S1",
-                "text": "Ну вот, это типа тест, ээээ, бота."
-            },
+            {"start_sec": 0.0, "end_sec": 5.0, "speaker": "S1", "text": "Ну вот, это типа тест, ээээ, бота."},
             {
                 "start_sec": 6.0,
                 "end_sec": 12.0,
                 "speaker": "S1",
-                "text": "Короче, значит, давайте проверим [пауза] результаты."
-            }
+                "text": "Короче, значит, давайте проверим [пауза] результаты.",
+            },
         ],
-        "full_text": "Ну вот, это типа тест, ээээ, бота. Короче, значит, давайте проверим [пауза] результаты."
+        "full_text": "Ну вот, это типа тест, ээээ, бота. Короче, значит, давайте проверим [пауза] результаты.",
     }
 
     result = analyze_speech(transcription)
 
-    assert 'speech_rate' in result
-    assert 'pauses' in result
-    assert 'filler_words' in result
-    assert 'vocal_fillers' in result
-    assert 'monotony' in result
-    assert result['monotony']['source'] == 'text'
-    assert 'pitch' not in result  # No audio file provided
+    assert "speech_rate" in result
+    assert "pauses" in result
+    assert "filler_words" in result
+    assert "vocal_fillers" in result
+    assert "monotony" in result
+    assert result["monotony"]["source"] == "text"
+    assert "pitch" not in result  # No audio file provided
 
-    assert result['speech_rate']['word_count'] > 0
-    assert result['filler_words']['total'] > 0
+    assert result["speech_rate"]["word_count"] > 0
+    assert result["filler_words"]["total"] > 0
 
 
 # --- Pitch analysis unit tests ---
+
 
 def test_hz_to_semitones():
     """Test Hz to semitones conversion."""
@@ -173,9 +172,9 @@ def test_interpret_range():
 def test_analyze_pitch_with_wav():
     """Test pitch analysis with a generated sine wave WAV file."""
     try:
-        import numpy as np
         import wave
-        import struct
+
+        import numpy as np
     except ImportError:
         pytest.skip("numpy not installed")
 
@@ -187,9 +186,9 @@ def test_analyze_pitch_with_wav():
     samples = (np.sin(2 * np.pi * freq * t) * 32767).astype(np.int16)
 
     # Write to temp WAV file
-    with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as f:
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
         wav_path = Path(f.name)
-        with wave.open(f.name, 'w') as wf:
+        with wave.open(f.name, "w") as wf:
             wf.setnchannels(1)
             wf.setsampwidth(2)
             wf.setframerate(sample_rate)
@@ -202,10 +201,10 @@ def test_analyze_pitch_with_wav():
             pytest.skip("parselmouth not available")
 
         # A pure 200 Hz sine should give mean pitch close to 200
-        assert 180 < result['mean_hz'] < 220
+        assert 180 < result["mean_hz"] < 220
         # Pure sine = very low variability
-        assert result['variability'] < 0.05
-        assert result['monotony_score'] >= 7  # Should be monotone
+        assert result["variability"] < 0.05
+        assert result["monotony_score"] >= 7  # Should be monotone
     finally:
         wav_path.unlink(missing_ok=True)
 
@@ -218,11 +217,13 @@ def test_analyze_pitch_nonexistent_file():
 
 # --- VAD analysis tests ---
 
+
 def test_analyze_vad_with_synthetic_audio():
     """Test VAD analysis with synthetic audio (speech + silence)."""
     try:
-        import numpy as np
         import wave
+
+        import numpy as np
     except ImportError:
         pytest.skip("numpy not installed")
 
@@ -245,9 +246,9 @@ def test_analyze_vad_with_synthetic_audio():
     audio = np.concatenate([speech1, silence, speech2])
 
     # Write to temp WAV
-    with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as f:
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
         wav_path = Path(f.name)
-        with wave.open(f.name, 'w') as wf:
+        with wave.open(f.name, "w") as wf:
             wf.setnchannels(1)
             wf.setsampwidth(2)
             wf.setframerate(sample_rate)
@@ -260,10 +261,10 @@ def test_analyze_vad_with_synthetic_audio():
             pytest.skip("torch/torchaudio not available")
 
         # Silero does not classify a pure tone as speech, so only the shape of the result is checked
-        assert result['total_duration'] == pytest.approx(2.5, abs=0.05)
-        assert result['total_speech_time'] <= result['total_duration']
-        assert 0 <= result['speech_ratio'] <= 1
-        assert result['pause_count'] == len(result['pauses'])
+        assert result["total_duration"] == pytest.approx(2.5, abs=0.05)
+        assert result["total_speech_time"] <= result["total_duration"]
+        assert 0 <= result["speech_ratio"] <= 1
+        assert result["pause_count"] == len(result["pauses"])
 
     finally:
         wav_path.unlink(missing_ok=True)
@@ -279,21 +280,21 @@ def test_analyze_pauses_with_vad():
     """Test pause analysis prefers VAD data when available."""
     segments = [
         {"start_sec": 0.0, "end_sec": 3.0, "text": "Первый"},
-        {"start_sec": 4.0, "end_sec": 6.0, "text": "Второй"}
+        {"start_sec": 4.0, "end_sec": 6.0, "text": "Второй"},
     ]
 
     vad_data = {
-        'pauses': [1.5, 0.8, 0.6],
-        'speech_ratio': 0.7,
-        'total_speech_time': 5.0,
+        "pauses": [1.5, 0.8, 0.6],
+        "speech_ratio": 0.7,
+        "total_speech_time": 5.0,
     }
 
     result = analyze_pauses(segments, vad_data=vad_data)
 
-    assert result['count'] == 3
-    assert result['source'] == 'vad'
-    assert result['speech_ratio'] == 0.7
-    assert result['max'] == 1.5
+    assert result["count"] == 3
+    assert result["source"] == "vad"
+    assert result["speech_ratio"] == 0.7
+    assert result["max"] == 1.5
 
 
 def test_calculate_speech_rate_with_vad():
@@ -301,22 +302,23 @@ def test_calculate_speech_rate_with_vad():
     full_text = "Привет это тест. Всего пять слов здесь."
     segments = [
         {"start_sec": 0.0, "end_sec": 3.0, "text": "Привет это тест."},
-        {"start_sec": 3.5, "end_sec": 6.0, "text": "Всего пять слов здесь."}
+        {"start_sec": 3.5, "end_sec": 6.0, "text": "Всего пять слов здесь."},
     ]
     duration = 6.0
 
     vad_data = {
-        'total_speech_time': 5.0,  # More precise than segment sum
+        "total_speech_time": 5.0,  # More precise than segment sum
     }
 
     result = calculate_speech_rate(full_text, segments, duration, vad_data=vad_data)
 
-    assert result['active_time'] == 5.0  # From VAD, not segments
-    assert result['word_count'] == 7
-    assert result['wpm'] > 0
+    assert result["active_time"] == 5.0  # From VAD, not segments
+    assert result["word_count"] == 7
+    assert result["wpm"] > 0
 
 
 # --- Voice quality analysis tests ---
+
 
 def test_interpret_jitter():
     """Test jitter interpretation."""
@@ -362,8 +364,9 @@ def test_calculate_confidence_score():
 def test_analyze_voice_quality_with_wav():
     """Test voice quality analysis with synthetic WAV."""
     try:
-        import numpy as np
         import wave
+
+        import numpy as np
     except ImportError:
         pytest.skip("numpy not installed")
 
@@ -374,9 +377,9 @@ def test_analyze_voice_quality_with_wav():
     samples = (np.sin(2 * np.pi * freq * t) * 32767).astype(np.int16)
 
     # Write to temp WAV
-    with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as f:
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
         wav_path = Path(f.name)
-        with wave.open(f.name, 'w') as wf:
+        with wave.open(f.name, "w") as wf:
             wf.setnchannels(1)
             wf.setsampwidth(2)
             wf.setframerate(sample_rate)
@@ -389,12 +392,12 @@ def test_analyze_voice_quality_with_wav():
             pytest.skip("parselmouth not available")
 
         # Pure sine should have very low jitter/shimmer
-        assert result['jitter_percent'] < 2.0
-        assert result['shimmer_percent'] < 5.0
+        assert result["jitter_percent"] < 2.0
+        assert result["shimmer_percent"] < 5.0
         # HNR should be high for clean signal
-        assert result['hnr_db'] > 10
+        assert result["hnr_db"] > 10
         # Confidence should be reasonable
-        assert 1 <= result['confidence_score'] <= 10
+        assert 1 <= result["confidence_score"] <= 10
 
     finally:
         wav_path.unlink(missing_ok=True)
@@ -407,6 +410,7 @@ def test_analyze_voice_quality_nonexistent_file():
 
 
 # --- Loudness analysis tests ---
+
 
 def test_interpret_volume():
     """Test volume level interpretation."""
@@ -436,8 +440,9 @@ def test_interpret_fading():
 def test_analyze_loudness_with_wav():
     """Test loudness analysis with synthetic WAV."""
     try:
-        import numpy as np
         import wave
+
+        import numpy as np
     except ImportError:
         pytest.skip("numpy not installed")
 
@@ -447,9 +452,9 @@ def test_analyze_loudness_with_wav():
     t = np.linspace(0, 1, sample_rate, endpoint=False)
     samples = (np.sin(2 * np.pi * freq * t) * 32767).astype(np.int16)
 
-    with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as f:
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
         wav_path = Path(f.name)
-        with wave.open(f.name, 'w') as wf:
+        with wave.open(f.name, "w") as wf:
             wf.setnchannels(1)
             wf.setsampwidth(2)
             wf.setframerate(sample_rate)
@@ -461,9 +466,9 @@ def test_analyze_loudness_with_wav():
         if result is None:
             pytest.skip("parselmouth not available")
 
-        assert result['mean_db'] > 0
-        assert result['dynamic_range_db'] >= 0
-        assert result['volume_label'] in ("тихо", "ниже среднего", "нормально", "громко", "очень громко")
+        assert result["mean_db"] > 0
+        assert result["dynamic_range_db"] >= 0
+        assert result["volume_label"] in ("тихо", "ниже среднего", "нормально", "громко", "очень громко")
 
     finally:
         wav_path.unlink(missing_ok=True)
@@ -477,14 +482,15 @@ def test_analyze_loudness_nonexistent_file():
 
 # --- Emotion analysis tests ---
 
+
 def test_emotion_labels_mapping():
     """Test that emotion label mapping covers key emotions."""
-    assert 'neutral' in _EMOTION_LABELS_RU
-    assert 'happy' in _EMOTION_LABELS_RU
-    assert 'angry' in _EMOTION_LABELS_RU
-    assert 'sad' in _EMOTION_LABELS_RU
+    assert "neutral" in _EMOTION_LABELS_RU
+    assert "happy" in _EMOTION_LABELS_RU
+    assert "angry" in _EMOTION_LABELS_RU
+    assert "sad" in _EMOTION_LABELS_RU
     # Each entry has (russian_label, emoji)
-    label_ru, emoji = _EMOTION_LABELS_RU['neutral']
+    label_ru, emoji = _EMOTION_LABELS_RU["neutral"]
     assert isinstance(label_ru, str) and len(label_ru) > 0
     assert isinstance(emoji, str) and len(emoji) > 0
 
@@ -498,8 +504,9 @@ def test_analyze_emotion_nonexistent_file():
 def test_analyze_emotion_with_wav():
     """Test emotion analysis returns expected structure."""
     try:
-        import numpy as np
         import wave
+
+        import numpy as np
     except ImportError:
         pytest.skip("numpy not installed")
 
@@ -509,9 +516,9 @@ def test_analyze_emotion_with_wav():
     t = np.linspace(0, 3, sample_rate * 3, endpoint=False)
     samples = (np.sin(2 * np.pi * freq * t) * 32767).astype(np.int16)
 
-    with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as f:
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
         wav_path = Path(f.name)
-        with wave.open(f.name, 'w') as wf:
+        with wave.open(f.name, "w") as wf:
             wf.setnchannels(1)
             wf.setsampwidth(2)
             wf.setframerate(sample_rate)
@@ -523,18 +530,18 @@ def test_analyze_emotion_with_wav():
         if result is None:
             pytest.skip("transformers not available or model download failed")
 
-        assert 'top_emotion' in result
-        assert 'all_emotions' in result
-        assert result['top_emotion'] is not None
+        assert "top_emotion" in result
+        assert "all_emotions" in result
+        assert result["top_emotion"] is not None
 
-        top = result['top_emotion']
-        assert 'label_en' in top
-        assert 'label_ru' in top
-        assert 'emoji' in top
-        assert 0.0 <= top['score'] <= 1.0
+        top = result["top_emotion"]
+        assert "label_en" in top
+        assert "label_ru" in top
+        assert "emoji" in top
+        assert 0.0 <= top["score"] <= 1.0
 
         # Scores sum close to 1.0
-        total_score = sum(e['score'] for e in result['all_emotions'])
+        total_score = sum(e["score"] for e in result["all_emotions"])
         assert total_score <= 1.05  # Allow small rounding error
 
     finally:

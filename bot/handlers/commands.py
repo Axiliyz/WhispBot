@@ -1,5 +1,7 @@
 """Command handlers for the bot."""
+
 import logging
+
 from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import Message
@@ -88,8 +90,4 @@ async def cmd_delete_data(message: Message):
             "Обратитесь в поддержку, если проблема повторяется."
         )
     else:
-        await message.answer(
-            "✅ <b>Данные удалены</b>\n\n"
-            f"Удалено аудиофайлов: {deleted}\n\n"
-            "Все ваши данные удалены."
-        )
+        await message.answer(f"✅ <b>Данные удалены</b>\n\nУдалено аудиофайлов: {deleted}\n\nВсе ваши данные удалены.")

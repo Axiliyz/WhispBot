@@ -1,9 +1,10 @@
 """AI-powered speech summarization using Google Gemini."""
+
 import asyncio
 import json
 import logging
 
-from bot.config import GOOGLE_API_KEY, GEMINI_MODEL
+from bot.config import GEMINI_MODEL, GOOGLE_API_KEY
 
 logger = logging.getLogger(__name__)
 

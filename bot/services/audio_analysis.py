@@ -1,14 +1,14 @@
 """Audio signal analysis service — pitch (F0) extraction and interpretation."""
+
 import logging
 import math
 import tempfile
 from pathlib import Path
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
 
-def analyze_pitch(audio_path: Path) -> Optional[dict]:
+def analyze_pitch(audio_path: Path) -> dict | None:
     """
     Analyze pitch (fundamental frequency F0) from audio file.
 
@@ -22,8 +22,8 @@ def analyze_pitch(audio_path: Path) -> Optional[dict]:
         dict with pitch metrics or None if analysis fails
     """
     try:
-        import parselmouth
         import numpy as np
+        import parselmouth
     except ImportError:
         logger.warning("parselmouth or numpy not installed, skipping pitch analysis")
         return None
@@ -39,7 +39,7 @@ def analyze_pitch(audio_path: Path) -> Optional[dict]:
 
         # Extract pitch (75-500 Hz range covers most human voices)
         pitch = sound.to_pitch(time_step=0.01, pitch_floor=75.0, pitch_ceiling=500.0)
-        pitch_values = pitch.selected_array['frequency']
+        pitch_values = pitch.selected_array["frequency"]
 
         # Filter out unvoiced frames (0 Hz)
         voiced = pitch_values[pitch_values > 0]
@@ -71,19 +71,19 @@ def analyze_pitch(audio_path: Path) -> Optional[dict]:
         range_label = _interpret_range(range_semitones)
 
         return {
-            'mean_hz': round(mean_hz, 1),
-            'median_hz': round(median_hz, 1),
-            'min_hz': round(min_hz, 1),
-            'max_hz': round(max_hz, 1),
-            'std_hz': round(std_hz, 1),
-            'variability': round(variability, 3),
-            'range_semitones': round(range_semitones, 1),
-            'monotony_score': monotony_score,
-            'monotony_description': description,
-            'pitch_label': pitch_label,
-            'range_label': range_label,
-            'voiced_frames': len(voiced),
-            'total_frames': len(pitch_values),
+            "mean_hz": round(mean_hz, 1),
+            "median_hz": round(median_hz, 1),
+            "min_hz": round(min_hz, 1),
+            "max_hz": round(max_hz, 1),
+            "std_hz": round(std_hz, 1),
+            "variability": round(variability, 3),
+            "range_semitones": round(range_semitones, 1),
+            "monotony_score": monotony_score,
+            "monotony_description": description,
+            "pitch_label": pitch_label,
+            "range_label": range_label,
+            "voiced_frames": len(voiced),
+            "total_frames": len(pitch_values),
         }
 
     except Exception as e:
@@ -98,7 +98,7 @@ def analyze_pitch(audio_path: Path) -> Optional[dict]:
                 pass
 
 
-def analyze_vad(audio_path: Path) -> Optional[dict]:
+def analyze_vad(audio_path: Path) -> dict | None:
     """
     Analyze voice activity using Silero VAD.
 
@@ -137,10 +137,7 @@ def analyze_vad(audio_path: Path) -> Optional[dict]:
 
         # Load Silero VAD model
         model, utils = torch.hub.load(
-            repo_or_dir='snakers4/silero-vad',
-            model='silero_vad',
-            force_reload=False,
-            onnx=False
+            repo_or_dir="snakers4/silero-vad", model="silero_vad", force_reload=False, onnx=False
         )
         get_speech_timestamps = utils[0]
 
@@ -151,13 +148,10 @@ def analyze_vad(audio_path: Path) -> Optional[dict]:
             threshold=0.5,
             sampling_rate=sample_rate,
             min_speech_duration_ms=250,  # Ignore very short speech
-            min_silence_duration_ms=100  # Minimum pause to detect
+            min_silence_duration_ms=100,  # Minimum pause to detect
         )
 
-        speech_segments = [
-            (ts['start'] / sample_rate, ts['end'] / sample_rate)
-            for ts in speech_timestamps
-        ]
+        speech_segments = [(ts["start"] / sample_rate, ts["end"] / sample_rate) for ts in speech_timestamps]
 
         # Calculate silence segments (pauses between speech)
         silence_segments = []
@@ -175,14 +169,14 @@ def analyze_vad(audio_path: Path) -> Optional[dict]:
         pauses = [end - start for start, end in silence_segments]
 
         return {
-            'speech_segments': speech_segments,
-            'silence_segments': silence_segments,
-            'total_speech_time': round(total_speech_time, 2),
-            'total_silence_time': round(total_silence_time, 2),
-            'total_duration': round(total_duration, 2),
-            'pause_count': len(pauses),
-            'pauses': pauses,
-            'speech_ratio': round(total_speech_time / total_duration, 3) if total_duration > 0 else 0,
+            "speech_segments": speech_segments,
+            "silence_segments": silence_segments,
+            "total_speech_time": round(total_speech_time, 2),
+            "total_silence_time": round(total_silence_time, 2),
+            "total_duration": round(total_duration, 2),
+            "pause_count": len(pauses),
+            "pauses": pauses,
+            "speech_ratio": round(total_speech_time / total_duration, 3) if total_duration > 0 else 0,
         }
 
     except Exception as e:
@@ -197,7 +191,7 @@ def analyze_vad(audio_path: Path) -> Optional[dict]:
                 pass
 
 
-def analyze_loudness(audio_path: Path) -> Optional[dict]:
+def analyze_loudness(audio_path: Path) -> dict | None:
     """
     Analyze loudness and energy dynamics using RMS and Intensity.
 
@@ -210,8 +204,8 @@ def analyze_loudness(audio_path: Path) -> Optional[dict]:
         dict with loudness metrics or None if analysis fails
     """
     try:
-        import parselmouth
         import numpy as np
+        import parselmouth
     except ImportError:
         logger.warning("parselmouth not installed, skipping loudness analysis")
         return None
@@ -258,15 +252,15 @@ def analyze_loudness(audio_path: Path) -> Optional[dict]:
         fading_label = _interpret_fading(energy_drop)
 
         return {
-            'mean_db': round(mean_db, 1),
-            'max_db': round(max_db, 1),
-            'min_db': round(min_db, 1),
-            'std_db': round(std_db, 1),
-            'dynamic_range_db': round(dynamic_range_db, 1),
-            'energy_drop_db': round(energy_drop, 1),
-            'volume_label': volume_label,
-            'dynamics_label': dynamics_label,
-            'fading_label': fading_label,
+            "mean_db": round(mean_db, 1),
+            "max_db": round(max_db, 1),
+            "min_db": round(min_db, 1),
+            "std_db": round(std_db, 1),
+            "dynamic_range_db": round(dynamic_range_db, 1),
+            "energy_drop_db": round(energy_drop, 1),
+            "volume_label": volume_label,
+            "dynamics_label": dynamics_label,
+            "fading_label": fading_label,
         }
 
     except Exception as e:
@@ -318,7 +312,7 @@ def _interpret_fading(energy_drop_db: float) -> str:
         return "стабильно"
 
 
-def analyze_voice_quality(audio_path: Path) -> Optional[dict]:
+def analyze_voice_quality(audio_path: Path) -> dict | None:
     """
     Analyze voice quality using Jitter, Shimmer, and HNR metrics.
 
@@ -331,8 +325,8 @@ def analyze_voice_quality(audio_path: Path) -> Optional[dict]:
         dict with voice quality metrics or None if analysis fails
     """
     try:
+        import numpy as np  # noqa: F401 — parselmouth без numpy не работает
         import parselmouth
-        import numpy as np
     except ImportError:
         logger.warning("parselmouth not installed, skipping voice quality analysis")
         return None
@@ -357,7 +351,9 @@ def analyze_voice_quality(audio_path: Path) -> Optional[dict]:
 
         # Calculate Shimmer (local, in %)
         # Measures amplitude variability
-        shimmer_local = parselmouth.praat.call([sound, point_process], "Get shimmer (local)", 0, 0, 0.0001, 0.02, 1.3, 1.6)
+        shimmer_local = parselmouth.praat.call(
+            [sound, point_process], "Get shimmer (local)", 0, 0, 0.0001, 0.02, 1.3, 1.6
+        )
         shimmer_percent = shimmer_local * 100
 
         # Calculate HNR (Harmonics-to-Noise Ratio, in dB)
@@ -371,19 +367,17 @@ def analyze_voice_quality(audio_path: Path) -> Optional[dict]:
         hnr_label = _interpret_hnr(hnr_db)
 
         # Calculate confidence score (1-10)
-        confidence_score, confidence_description = _calculate_confidence_score(
-            jitter_percent, shimmer_percent, hnr_db
-        )
+        confidence_score, confidence_description = _calculate_confidence_score(jitter_percent, shimmer_percent, hnr_db)
 
         return {
-            'jitter_percent': round(jitter_percent, 2),
-            'shimmer_percent': round(shimmer_percent, 2),
-            'hnr_db': round(hnr_db, 1),
-            'jitter_label': jitter_label,
-            'shimmer_label': shimmer_label,
-            'hnr_label': hnr_label,
-            'confidence_score': confidence_score,
-            'confidence_description': confidence_description,
+            "jitter_percent": round(jitter_percent, 2),
+            "shimmer_percent": round(shimmer_percent, 2),
+            "hnr_db": round(hnr_db, 1),
+            "jitter_label": jitter_label,
+            "shimmer_label": shimmer_label,
+            "hnr_label": hnr_label,
+            "confidence_score": confidence_score,
+            "confidence_description": confidence_description,
         }
 
     except Exception as e:
@@ -471,26 +465,26 @@ def _calculate_confidence_score(jitter: float, shimmer: float, hnr: float) -> tu
 
 # Emotion labels mapping (English model output → Russian)
 _EMOTION_LABELS_RU = {
-    'angry':    ('злость',      '😠'),
-    'anger':    ('злость',      '😠'),
-    'calm':     ('спокойствие', '😌'),
-    'disgust':  ('отвращение',  '🤢'),
-    'fearful':  ('страх',       '😨'),
-    'fear':     ('страх',       '😨'),
-    'happy':    ('радость',     '😊'),
-    'happiness':('радость',     '😊'),
-    'neutral':  ('нейтральный', '😐'),
-    'sad':      ('грусть',      '😢'),
-    'sadness':  ('грусть',      '😢'),
-    'surprised':('удивление',   '😲'),
-    'surprise': ('удивление',   '😲'),
+    "angry": ("злость", "😠"),
+    "anger": ("злость", "😠"),
+    "calm": ("спокойствие", "😌"),
+    "disgust": ("отвращение", "🤢"),
+    "fearful": ("страх", "😨"),
+    "fear": ("страх", "😨"),
+    "happy": ("радость", "😊"),
+    "happiness": ("радость", "😊"),
+    "neutral": ("нейтральный", "😐"),
+    "sad": ("грусть", "😢"),
+    "sadness": ("грусть", "😢"),
+    "surprised": ("удивление", "😲"),
+    "surprise": ("удивление", "😲"),
 }
 
 # Cache the pipeline to avoid reloading model on every request
 _emotion_pipeline = None
 
 
-def analyze_emotion(audio_path: Path) -> Optional[dict]:
+def analyze_emotion(audio_path: Path) -> dict | None:
     """
     Analyze emotional tone from audio using a pre-trained wav2vec2 model.
 
@@ -509,7 +503,7 @@ def analyze_emotion(audio_path: Path) -> Optional[dict]:
     global _emotion_pipeline
 
     try:
-        import torch
+        import torch  # noqa: F401 — проверка, что torch установлен для transformers
         from transformers import pipeline
     except ImportError:
         logger.warning("transformers not installed, skipping emotion analysis")
@@ -525,9 +519,9 @@ def analyze_emotion(audio_path: Path) -> Optional[dict]:
         if _emotion_pipeline is None:
             logger.info("Loading emotion recognition model (first run may take a while)...")
             _emotion_pipeline = pipeline(
-                task='audio-classification',
-                model='ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition',
-                device='cpu',
+                task="audio-classification",
+                model="ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition",
+                device="cpu",
             )
             logger.info("Emotion model loaded.")
 
@@ -537,22 +531,24 @@ def analyze_emotion(audio_path: Path) -> Optional[dict]:
         # Map to Russian labels
         emotions = []
         for pred in predictions:
-            label_en = pred['label'].lower()
-            score = round(float(pred['score']), 3)
-            label_ru, emoji = _EMOTION_LABELS_RU.get(label_en, (label_en, '❓'))
-            emotions.append({
-                'label_en': label_en,
-                'label_ru': label_ru,
-                'emoji': emoji,
-                'score': score,
-            })
+            label_en = pred["label"].lower()
+            score = round(float(pred["score"]), 3)
+            label_ru, emoji = _EMOTION_LABELS_RU.get(label_en, (label_en, "❓"))
+            emotions.append(
+                {
+                    "label_en": label_en,
+                    "label_ru": label_ru,
+                    "emoji": emoji,
+                    "score": score,
+                }
+            )
 
         # Top emotion
         top = emotions[0] if emotions else None
 
         return {
-            'top_emotion': top,
-            'all_emotions': emotions,
+            "top_emotion": top,
+            "all_emotions": emotions,
         }
 
     except Exception as e:
@@ -566,28 +562,31 @@ def analyze_emotion(audio_path: Path) -> Optional[dict]:
                 pass
 
 
-def _convert_to_wav(audio_path: Path) -> Optional[Path]:
+def _convert_to_wav(audio_path: Path) -> Path | None:
     """Convert audio file to WAV (mono, 16kHz) using ffmpeg."""
-    if audio_path.suffix.lower() == '.wav':
+    if audio_path.suffix.lower() == ".wav":
         return audio_path
 
     try:
         import subprocess
 
-        wav_path = Path(tempfile.mktemp(suffix='.wav', dir=audio_path.parent))
+        wav_path = Path(tempfile.mktemp(suffix=".wav", dir=audio_path.parent))
 
         # Use ffmpeg directly (faster and more reliable than pydub)
         result = subprocess.run(
             [
-                'ffmpeg',
-                '-i', str(audio_path),
-                '-ac', '1',           # mono
-                '-ar', '16000',       # 16kHz
-                '-y',                 # overwrite
-                str(wav_path)
+                "ffmpeg",
+                "-i",
+                str(audio_path),
+                "-ac",
+                "1",  # mono
+                "-ar",
+                "16000",  # 16kHz
+                "-y",  # overwrite
+                str(wav_path),
             ],
             capture_output=True,
-            timeout=30
+            timeout=30,
         )
 
         if result.returncode != 0:

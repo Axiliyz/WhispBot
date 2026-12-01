@@ -1,14 +1,20 @@
 """Audio transcription service using Google Gemini or Groq Whisper API."""
+
 import asyncio
+import json
 import logging
 from pathlib import Path
+
 import httpx
-import json
 
 from bot.config import (
-    GOOGLE_API_KEY, GEMINI_MODEL,
-    GROQ_API_KEY, GROQ_BASE_URL, WHISPER_MODEL,
-    DEFAULT_LANGUAGE, TRANSCRIPTION_SERVICE
+    DEFAULT_LANGUAGE,
+    GEMINI_MODEL,
+    GOOGLE_API_KEY,
+    GROQ_API_KEY,
+    GROQ_BASE_URL,
+    TRANSCRIPTION_SERVICE,
+    WHISPER_MODEL,
 )
 
 logger = logging.getLogger(__name__)
@@ -116,12 +122,7 @@ def _transcribe_gemini_sync(audio_path: Path) -> dict:
             logger.error(f"Attempted to parse: {result_text[:500]}...")
 
             # Fallback: return plain text
-            return {
-                "duration_sec": 0,
-                "language": "ru",
-                "segments": [],
-                "full_text": result_text
-            }
+            return {"duration_sec": 0, "language": "ru", "segments": [], "full_text": result_text}
 
     except Exception as e:
         logger.error(f"Error transcribing audio with Gemini: {e}", exc_info=True)
@@ -185,7 +186,7 @@ async def transcribe_with_whisper(audio_path: Path) -> dict:
             "duration_sec": result.get("duration", 0),
             "language": result.get("language", DEFAULT_LANGUAGE),
             "segments": [],
-            "full_text": result.get("text", "").strip()
+            "full_text": result.get("text", "").strip(),
         }
 
         if "segments" in result:
@@ -200,17 +201,19 @@ async def transcribe_with_whisper(audio_path: Path) -> dict:
                 # Detect pauses between segments (longer than 0.5 seconds)
                 if i > 0 and start - previous_end > 0.5:
                     pause_duration = start - previous_end
-                    logger.info(f"Detected pause: {pause_duration:.1f}s between segments {i-1} and {i}")
+                    logger.info(f"Detected pause: {pause_duration:.1f}s between segments {i - 1} and {i}")
                     # Add pause marker to previous segment's text
                     if transcription_result["segments"]:
                         transcription_result["segments"][-1]["text"] += f" [пауза {pause_duration:.1f}с]"
 
-                transcription_result["segments"].append({
-                    "start_sec": start,
-                    "end_sec": end,
-                    "speaker": "S1",  # Whisper doesn't do speaker diarization
-                    "text": text
-                })
+                transcription_result["segments"].append(
+                    {
+                        "start_sec": start,
+                        "end_sec": end,
+                        "speaker": "S1",  # Whisper doesn't do speaker diarization
+                        "text": text,
+                    }
+                )
 
                 previous_end = end
 
