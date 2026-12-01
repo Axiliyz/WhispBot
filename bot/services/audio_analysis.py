@@ -35,7 +35,6 @@ def analyze_pitch(audio_path: Path) -> Optional[dict]:
         if wav_path is None:
             return None
 
-        # Load audio
         sound = parselmouth.Sound(str(wav_path))
 
         # Extract pitch (75-500 Hz range covers most human voices)
@@ -125,7 +124,6 @@ def analyze_vad(audio_path: Path) -> Optional[dict]:
         if wav_path is None:
             return None
 
-        # Load audio
         waveform, sample_rate = torchaudio.load(str(wav_path))
 
         # Resample to 16kHz if needed (Silero VAD expects 16kHz)
@@ -134,7 +132,6 @@ def analyze_vad(audio_path: Path) -> Optional[dict]:
             waveform = resampler(waveform)
             sample_rate = 16000
 
-        # Convert to mono if stereo
         if waveform.shape[0] > 1:
             waveform = torch.mean(waveform, dim=0, keepdim=True)
 
@@ -157,7 +154,6 @@ def analyze_vad(audio_path: Path) -> Optional[dict]:
             min_silence_duration_ms=100  # Minimum pause to detect
         )
 
-        # Convert timestamps from samples to seconds
         speech_segments = [
             (ts['start'] / sample_rate, ts['end'] / sample_rate)
             for ts in speech_timestamps
@@ -171,7 +167,6 @@ def analyze_vad(audio_path: Path) -> Optional[dict]:
             if silence_end - silence_start > 0.1:  # At least 100ms
                 silence_segments.append((silence_start, silence_end))
 
-        # Calculate metrics
         total_speech_time = sum(end - start for start, end in speech_segments)
         total_silence_time = sum(end - start for start, end in silence_segments)
         total_duration = waveform.shape[1] / sample_rate
@@ -349,7 +344,6 @@ def analyze_voice_quality(audio_path: Path) -> Optional[dict]:
         if wav_path is None:
             return None
 
-        # Load audio
         sound = parselmouth.Sound(str(wav_path))
 
         # Extract pitch object (needed for jitter calculation)

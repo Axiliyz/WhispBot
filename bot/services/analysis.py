@@ -49,7 +49,6 @@ def analyze_speech(transcription: dict, audio_path: Optional[Path] = None) -> di
         loudness_data = analyze_loudness(audio_path)
         emotion_data = analyze_emotion(audio_path)
 
-    # Calculate text-based metrics
     speech_rate = calculate_speech_rate(full_text, segments, duration, vad_data=vad_data)
     pauses = analyze_pauses(segments, vad_data=vad_data)
     filler_words = analyze_filler_words(full_text)
@@ -99,14 +98,12 @@ def calculate_speech_rate(full_text: str, segments: List[dict], duration: float,
     If vad_data provided, uses precise VAD speech time.
     Otherwise uses transcription segment timestamps.
     """
-    # Remove non-verbal markers
     text_clean = re.sub(r'\[.*?\]', '', full_text)
 
     # Count words
     words = text_clean.split()
     word_count = len(words)
 
-    # Get active speech time
     if vad_data and 'total_speech_time' in vad_data:
         # Use precise VAD timing
         active_time = vad_data['total_speech_time']
@@ -184,7 +181,6 @@ def analyze_filler_words(text: str) -> dict:
     """Analyze filler words (слова-паразиты)."""
     text_lower = text.lower()
 
-    # Remove non-verbal markers
     text_clean = re.sub(r'\[.*?\]', '', text_lower)
 
     # Count total words
@@ -221,7 +217,6 @@ def analyze_vocal_fillers(text: str) -> dict:
     """Analyze vocal fillers (эээ, ммм)."""
     text_lower = text.lower()
 
-    # Remove non-verbal markers
     text_clean = re.sub(r'\[.*?\]', '', text_lower)
 
     # Count vocal fillers
@@ -249,11 +244,9 @@ def analyze_monotony(segments: List[dict], pauses: dict) -> dict:
     if not segments:
         return {'score': 5, 'description': 'Недостаточно данных'}
 
-    # Calculate segment length variation
     segment_lengths = [s['end_sec'] - s['start_sec'] for s in segments]
     avg_length = sum(segment_lengths) / len(segment_lengths)
 
-    # Calculate variation coefficient
     variance = sum((x - avg_length) ** 2 for x in segment_lengths) / len(segment_lengths)
     std_dev = variance ** 0.5
     cv = (std_dev / avg_length) if avg_length > 0 else 0

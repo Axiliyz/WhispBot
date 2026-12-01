@@ -18,18 +18,15 @@ logger = logging.getLogger(__name__)
 
 async def main():
     """Initialize and start the bot."""
-    # Initialize bot and dispatcher
     bot = Bot(
         token=TELEGRAM_BOT_TOKEN,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML)
     )
     dp = Dispatcher()
 
-    # Register handlers
     dp.include_router(commands.router)
     dp.include_router(audio.router)
 
-    # Start polling
     logger.info("Starting bot...")
     try:
         await dp.start_polling(bot)

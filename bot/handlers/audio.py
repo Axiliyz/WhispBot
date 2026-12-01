@@ -45,22 +45,20 @@ async def handle_document(message: Message):
 
 async def process_audio(message: Message, audio_obj):
     """Process audio file or voice message."""
+    file_path = None
     try:
-        # Check file size
         if audio_obj.file_size > MAX_FILE_SIZE:
             await message.answer(
                 f"❌ Файл слишком большой. Максимальный размер: {MAX_FILE_SIZE // 1024 // 1024} МБ"
             )
             return
 
-        # Check duration if available
         if hasattr(audio_obj, 'duration') and audio_obj.duration > MAX_AUDIO_DURATION:
             await message.answer(
                 f"❌ Аудио слишком длинное. Максимальная длительность: {MAX_AUDIO_DURATION // 60} минут"
             )
             return
 
-        # Send initial status
         status_message = await message.answer("📥 Файл получен, начинаю обработку...")
 
         # Download file
@@ -75,7 +73,6 @@ async def process_audio(message: Message, audio_obj):
         await message.bot.download_file(file.file_path, file_path)
         logger.info(f"Downloaded audio file: {file_path}")
 
-        # Update status
         await status_message.edit_text("🎙️ Выполняю расшифровку речи...")
 
         # Transcribe audio
@@ -85,7 +82,6 @@ async def process_audio(message: Message, audio_obj):
             await status_message.edit_text("❌ Ошибка при расшифровке аудио. Попробуйте ещё раз.")
             return
 
-        # Update status
         await status_message.edit_text("📊 Анализирую речь...")
 
         # Analyze speech (CPU/IO-bound — run in thread pool to avoid blocking event loop)
@@ -95,34 +91,30 @@ async def process_audio(message: Message, audio_obj):
             functools.partial(analyze_speech, transcription_result, audio_path=file_path)
         )
 
-        # Send transcription
         await message.answer(
             f"📝 <b>Расшифровка:</b>\n\n{transcription_result.get('full_text', 'Нет текста')}"
         )
 
-        # Generate and send AI summary
         await status_message.edit_text("🤖 Генерирую саммари...")
         summary_result = await generate_summary(transcription_result.get('full_text', ''))
         if summary_result:
             await send_summary(message, summary_result)
 
-        # Send analysis
         await send_analysis_report(message, analysis_result)
 
-        # Mark as done
         await status_message.edit_text("✅ Готово!")
-
-        # Clean up file
-        try:
-            file_path.unlink()
-        except Exception as e:
-            logger.error(f"Failed to delete file {file_path}: {e}")
 
     except Exception as e:
         logger.error(f"Error processing audio: {e}", exc_info=True)
         await message.answer(
             "❌ Произошла ошибка при обработке аудио. Пожалуйста, попробуйте ещё раз."
         )
+    finally:
+        if file_path is not None:
+            try:
+                file_path.unlink(missing_ok=True)
+            except OSError as e:
+                logger.error(f"Failed to delete file {file_path}: {e}")
 
 
 async def send_summary(message: Message, summary: dict):
@@ -168,7 +160,6 @@ async def send_analysis_report(message: Message, analysis: dict):
         report += f"🚫 <b>Слова-паразиты:</b> {fillers['total']}\n"
         report += f"   На 100 слов: {fillers['per_100']:.1f}\n"
         if fillers['top']:
-            # Show all found filler words
             all_fillers = ", ".join([f"{w} ({c})" for w, c in fillers['top']])
             report += f"   Все: {all_fillers}\n\n"
         else:
@@ -179,7 +170,6 @@ async def send_analysis_report(message: Message, analysis: dict):
         vocal = analysis['vocal_fillers']
         report += f"😓 <b>Заполнители пауз (эээ, ммм):</b> {vocal['total']}\n"
         if vocal['details']:
-            # Show all found vocal fillers
             vocal_list = ", ".join([f"{v} ({c})" for v, c in vocal['details'].items()])
             report += f"   Все: {vocal_list}\n\n"
         else:

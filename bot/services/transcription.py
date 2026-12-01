@@ -58,7 +58,6 @@ def _transcribe_gemini_sync(audio_path: Path) -> dict:
         audio_file = genai.upload_file(path=str(audio_path))
         logger.info(f"Audio uploaded: {audio_file.name}")
 
-        # Prepare verbatim transcription prompt
         prompt = """Роль: Ты — скрупулезный расшифровщик аудиозаписей.
 
 Задача: Сделай дословную (verbatim) транскрибацию этого аудио на русском языке.
@@ -87,7 +86,6 @@ def _transcribe_gemini_sync(audio_path: Path) -> dict:
 
 Верни ТОЛЬКО JSON, без объяснений и markdown."""
 
-        # Generate transcription
         logger.info(f"Generating transcription with model: {GEMINI_MODEL}")
         response = model.generate_content([audio_file, prompt])
 
@@ -97,7 +95,6 @@ def _transcribe_gemini_sync(audio_path: Path) -> dict:
         # Parse JSON response
         result_text = response.text.strip()
 
-        # Remove markdown code blocks if present
         if "```json" in result_text:
             start = result_text.find("```json") + 7
             end = result_text.find("```", start)
@@ -111,7 +108,6 @@ def _transcribe_gemini_sync(audio_path: Path) -> dict:
             transcription_result = json.loads(result_text)
             logger.info(f"Successfully parsed JSON with {len(transcription_result.get('segments', []))} segments")
 
-            # Delete uploaded file
             genai.delete_file(audio_file.name)
 
             return transcription_result
@@ -185,7 +181,6 @@ async def transcribe_with_whisper(audio_path: Path) -> dict:
         logger.info(f"Raw API response text: {result.get('text', '')[:200]}...")
         logger.info(f"Number of segments: {len(result.get('segments', []))}")
 
-        # Convert Whisper response to our format
         transcription_result = {
             "duration_sec": result.get("duration", 0),
             "language": result.get("language", DEFAULT_LANGUAGE),
@@ -193,7 +188,6 @@ async def transcribe_with_whisper(audio_path: Path) -> dict:
             "full_text": result.get("text", "").strip()
         }
 
-        # Convert segments if available
         if "segments" in result:
             previous_end = 0
             for i, seg in enumerate(result["segments"]):
